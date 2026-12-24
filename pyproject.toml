@@ -1,0 +1,22 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "mitracode"
+version = "0.2.2"
+license = "MIT"
+authors = [{name = "Ketan Puranik"}]
+description = "Interactive coding assistant with human-reviewed changes and isolated test runs"
+readme = "README.md"
+requires-python = ">=3.11,<3.14"
+dependencies = ["mcp>=1.24,<2", "httpx>=0.27,<1", "typer>=0.16,<1", "rich>=13,<15", "prompt-toolkit>=3.0.52,<4", "keyring>=25,<26", "pydantic>=2.11,<3"]
+
+[project.scripts]
+mitracode = "mitracode.cli:app"
+
+[project.urls]
+Repository = "https://gitlab.com/KP-crypto/mitracode"
+
+[tool.setuptools]
+packages = ["mitracode"]
