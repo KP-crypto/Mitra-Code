@@ -27,6 +27,8 @@ COMMANDS = {
     "/git diff": "Show change statistics",
     "/package": "Look up a PyPI package",
     "/mcp": "List or invoke approved MCP tools",
+    "/agents": "List custom agents (.mitracode/agents)",
+    "/agent": "Select a custom agent by name",
     "/run unittest": "Run unittest discovery",
     "/run pytest": "Run pytest",
     "/run behave": "Run Behave scenarios",

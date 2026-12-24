@@ -1,6 +1,6 @@
 # MitraCode
 
-**Developer — Ketan Puranik** · Version 0.3.0
+**Developer — Ketan Puranik** · Version 0.4.0
 
 MitraCode is a terminal coding assistant for small projects. Ask a question, request a plan, then review each proposed file change. Python, Node.js, Java, Go, Rust and C/C++ projects are supported. It uses direct HTTP model calls. You supply your model access. No Copilot account is required.
 
@@ -40,7 +40,7 @@ Type **/** at the beginning of a message to open the command list. Each command 
 | Tab | Fill in the command so you can add arguments before submitting. |
 | Esc | Dismiss the menu or cancel a mode or session selection. |
 
-Use **/ask**, **/plan** or **/agent** to switch modes. Each shortcut also accepts a request on the same line, such as **/plan Add login tests**. **/mode** opens the mode picker. **/mode agent** and the other long forms still work.
+Use **/ask** or **/plan** to switch modes; each also accepts a request on the same line, such as **/plan Add login tests**. **/mode** opens the mode picker and **/mode agent** switches to agent mode. **/agents** lists custom agents and **/agent NAME** selects one (see Custom agents below); **/agent** alone shows the current custom agent.
 
 Use **/sessions** or **/resume** to choose a session from the current workspace with the arrow keys and Enter. **/resume ID** goes directly to that session. Resuming starts in ask mode. The standalone **mitracode sessions** command still prints a list.
 
@@ -101,7 +101,9 @@ Before applying each approved file operation, MitraCode saves a local checkpoint
 | /model, /provider, /apikey | Reopen setup between requests. |
 | /settings, /usage | View endpoint and reported tokens since model selection. Prices are unknown. |
 | /sessions, /resume, /resume ID | Select or resume a workspace session in ask mode. |
-| /ask, /plan, /agent, /mode | Switch modes directly or open the mode picker. |
+| /agents | List custom agents from .mitracode/agents. |
+| /agent NAME | Select a custom agent; /agent alone shows the current one. |
+| /ask, /plan, /mode | Switch modes directly or open the mode picker. |
 | /help, /exit | Show commands or quit. |
 
 ```bash
@@ -113,6 +115,33 @@ mitracode delete SESSION_ID
 ```
 
 History is scoped to the current absolute directory. Resume sends recent context only after approval and never automatically repeats commands. Recheck pending edits, then request remaining work. Session deletion retains separate audit records.
+
+## Custom agents
+
+MitraCode has its own custom agent files. To create one, make a folder named **.mitracode/agents** inside your project and add a Markdown file ending in **.agent.md** for each agent, following this pattern:
+
+```markdown
+---
+name: Discovery
+description: Finds page elements and saves the repository
+tools: [seleniumbehave/discover_page, docs/lookup]
+mode: agent
+---
+
+You are the Discovery specialist. Open the page, find the elements,
+and save the repository before reporting back. Never invent locators.
+```
+
+The settings between the `---` lines are: **name** (required, used to select the agent), **description** (shown in the list), **tools** (the MCP tools this agent may call, written as `server/tool`; `server/*` allows every allowlisted tool on that server, and an empty list allows none) and **mode** (`ask`, `plan` or `agent`). Everything below the settings is the agent's instructions in plain English.
+
+Then, inside MitraCode:
+
+```text
+/agents
+/agent Discovery
+```
+
+**/agents** lists the custom agents found in `.mitracode/agents`, **/agent NAME** selects one and **/agent** alone shows the current selection. A selected agent's instructions guide the model and its **tools** list restricts which MCP tools may be called. Safety does not change: every file change and tool call still needs your approval, and a custom agent cannot bypass allowlists or approval gates. An invalid agent file is reported and skipped, never a crash. An `AGENTS.md` file in the project root can hold general project instructions for every session.
 
 ## Configuration and boundaries
 

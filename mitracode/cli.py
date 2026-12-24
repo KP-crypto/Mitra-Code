@@ -11,6 +11,7 @@ from .menu import HELP, MODES, choose, menu_app
 from rich.console import Console
 
 from .agent import run, terminal
+from .custom_agents import discover_agents, find_agent, format_agents
 from .providers import HOME, configure, vault
 from .session import Sessions
 from .workspace import clean, snapshot
@@ -45,7 +46,7 @@ def known_session(db, session_id):
         raise typer.Exit(1)
 
 
-def handle_mcp(arg, approve, show):
+def handle_mcp(arg, approve, show, custom_agent=None):
     """ /mcp lists discovered tools; /mcp ALIAS lists one server; manual call kept. """
     alias, _, rest = arg.strip().partition(" ")
     tool, _, payload = rest.strip().partition(" ")
@@ -70,7 +71,8 @@ def handle_mcp(arg, approve, show):
         show("MCP arguments must be a JSON object.")
         return
     async def invoke():
-        return await asyncio.wait_for(tools.mcp_call(alias, tool, params, approve), 120)
+        return await asyncio.wait_for(
+            tools.mcp_call(alias, tool, params, approve, custom_agent=custom_agent), 120)
     show(asyncio.run(invoke()))
 
 
@@ -149,6 +151,7 @@ def interactive(sid=None):
     gateway = configure()
     sid = sid or db.start()
     mode = "ask"
+    custom_agent = None
     history = InMemoryHistory()
     show("Type / for commands or /help for the full list.")
     while True:
@@ -157,12 +160,42 @@ def interactive(sid=None):
             cmd, _, arg = text.partition(" ")
             if cmd == "/exit":
                 return
-            if cmd == "/mode" or cmd.removeprefix("/") in MODES and cmd.startswith("/"):
+            if cmd == "/agents":
+                agents, warnings = discover_agents(Path.cwd())
+                show(format_agents(agents, warnings, custom_agent))
+            elif cmd == "/agent" and arg:
+                agents, warnings = discover_agents(Path.cwd())
+                selected = find_agent(agents, arg)
+                if selected is None and " " in arg.strip():
+                    mode = "agent"
+                    run(Path.cwd(), db, sid, gateway, mode, arg, confirm, show,
+                        custom_agent)
+                elif selected is None:
+                    for warning in warnings:
+                        show(warning)
+                    show(f"Unknown custom agent '{arg.strip()}'.")
+                    show(format_agents(agents, (), custom_agent))
+                else:
+                    for warning in warnings:
+                        show(warning)
+                    custom_agent = selected
+                    if selected.mode:
+                        mode = selected.mode
+                    show(f"Custom agent '{selected.name}' selected"
+                         + (f" — {selected.description}" if selected.description else "")
+                         + f". Mode: {mode}.")
+            elif cmd == "/agent" and not arg:
+                mode = "agent"
+                show(f"Current custom agent: {custom_agent.name}" if custom_agent
+                     else "No custom agent selected. Run /agents to list them, "
+                          "/agent NAME to select one.")
+            elif cmd == "/mode" or cmd.removeprefix("/") in MODES and cmd.startswith("/"):
                 choice = (arg or choose("Choose mode", list(MODES.items()))) if cmd == "/mode" else cmd[1:]
                 if choice in MODES:
                     mode = choice
                     if cmd != "/mode" and arg:
-                        run(Path.cwd(), db, sid, gateway, mode, arg, confirm, show)
+                        run(Path.cwd(), db, sid, gateway, mode, arg, confirm, show,
+                            custom_agent)
                 elif choice:
                     show("Choose ask, plan or agent.")
             elif cmd in ("/model", "/provider", "/apikey"):
@@ -202,7 +235,7 @@ def interactive(sid=None):
                     allowed = confirm(message)
                     db.decision(sid, "MCP " + (arg.split(" ")[0] if arg else "list"), allowed)
                     return allowed
-                handle_mcp(arg, allow, show)
+                handle_mcp(arg, allow, show, custom_agent)
             elif cmd in {"/undo", "/run"}:
                 if mode != "agent":
                     show("Switch to /mode agent first")
@@ -226,7 +259,7 @@ def interactive(sid=None):
             elif cmd.startswith("/"):
                 show(HELP)
             elif text:
-                run(Path.cwd(), db, sid, gateway, mode, text, confirm, show)
+                run(Path.cwd(), db, sid, gateway, mode, text, confirm, show, custom_agent)
         except (KeyboardInterrupt, EOFError):
             db.log(sid, "interrupted", "Check outstanding changes before resuming")
             return

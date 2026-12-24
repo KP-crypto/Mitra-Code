@@ -167,7 +167,7 @@ def format_mcp_tools(discovery):
     return "\n".join(lines)
 
 
-async def mcp_call(alias, tool, params, approve):
+async def mcp_call(alias, tool, params, approve, custom_agent=None):
     from .providers import validate
 
     config = mcp_config()
@@ -178,6 +178,9 @@ async def mcp_call(alias, tool, params, approve):
     validate("Enterprise", url)
     if tool and tool not in (spec.get("tools") or []):
         raise PermissionError("Unapproved MCP tool")
+    if tool and custom_agent is not None and not custom_agent.allows_tool(alias, tool):
+        raise PermissionError(
+            f"Custom agent '{custom_agent.name}' does not allow MCP tool {alias}/{tool}")
     if not approve(f"Connect to {url} and " + (f"invoke {tool} with {params}" if tool else "list tools")):
         raise PermissionError("Denied")
     async with _mcp_client(url) as client:
