@@ -13,8 +13,11 @@ DANGER = re.compile(r"rm\s+-[rf]+\s+/|format\s+[a-z]:|remove-item.*-recurse|"
 def test_file(path):
     p = Path(path.lower())
     return (any(t in p.parts for t in ("tests", "test", "features", "spec")) or
-            p.name.startswith("test") or p.name.endswith(("_test.py", ".feature")) or
-            p.name in {"conftest.py", "pytest.ini", "pyproject.toml", "requirements.txt"})
+            p.name.startswith("test") or p.name.endswith(
+                ("_test.py", ".feature", ".test.js", ".test.ts", ".spec.js", ".spec.ts",
+                 "_test.go", "_test.c", "_test.cpp", "_test.rs", "test.java")) or
+            p.name in {"conftest.py", "pytest.ini", "pyproject.toml", "requirements.txt",
+                       "package.json"})
 
 
 def guard(path, old, new):
@@ -22,6 +25,14 @@ def guard(path, old, new):
         return
     if DANGER.search(new) or INJECTION.search(new):
         raise PermissionError("Blocked risky generated content")
+    if not path.endswith(".py") and old and test_file(path):
+        def checks(code):
+            return {line.strip() for line in code.splitlines()
+                    if any(k in line for k in
+                           ("assert", "expect(", "REQUIRE", "CHECK", "t.Error", "t.Fatal"))}
+        if checks(old) - checks(new):
+            raise PermissionError("Existing test assertions must remain intact")
+        return
     if not path.endswith(".py"):
         return
     tree = ast.parse(new)

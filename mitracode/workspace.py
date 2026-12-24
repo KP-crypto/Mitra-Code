@@ -11,7 +11,7 @@ from contextlib import contextmanager
 from pathlib import Path
 
 EXT = {".py", ".md", ".rst", ".txt", ".toml", ".js", ".ts", ".css", ".html",
-       ".java", ".sql", ".feature", ".go", ".rs", ".cpp", ".c", ".h"}
+       ".json", ".java", ".sql", ".feature", ".go", ".rs", ".cpp", ".c", ".h"}
 SKIP = {"node_modules", "build", "dist", "venv", "__pycache__", "target", "vendor"}
 SECRET = re.compile(r"(?i)(?:password|api[_-]?key|secret|token|authorization)\s*['\"]?\s*[:=].*|(?:sk-|ghp_|glpat-)[\w-]{8,}|-----BEGIN .*PRIVATE KEY-----[\s\S]*")
 

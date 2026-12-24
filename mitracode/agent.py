@@ -36,7 +36,7 @@ class Plan(BaseModel):
     summary: str
     tasks: list[Task] = Field(max_length=20)
     tests: str
-    runner: Literal["unittest", "pytest", "behave"] = "unittest"
+    runner: Literal["unittest", "pytest", "behave", "node", "java", "go", "rust", "c", "cpp"] = "unittest"
     packages: list[str] = Field(default_factory=list, max_length=30)
 
 
@@ -99,6 +99,11 @@ def turn(root, db, sid, gateway, mode, request, confirm, show):
         return report(call("Analyst", "Answer the question using available files. Cite paths."))
     raw = call("Planner", "Return only JSON matching " + json.dumps(Plan.model_json_schema())
                + ". Include risks, dependencies and acceptance criteria. One task per file in order. "
+               "Choose runner by language: unittest/pytest/behave for Python, node for "
+               "JavaScript/TypeScript (node --test, standard library only, include package.json "
+               "when useful), java (Main.java with assertions), go (go test), rust (cargo test, "
+               "include Cargo.toml), c or cpp (compile and run test main). SQL/HTML/CSS have "
+               "no test runner; say so in tests field. "
                "Account for already completed changes. Never repeat completed tasks.",
                tool_context)
     plan = Plan.model_validate_json(raw.strip().removeprefix("```json").removesuffix("```"))
@@ -160,8 +165,9 @@ def turn(root, db, sid, gateway, mode, request, confirm, show):
     show(review)
     evidence = "Tests not run"
     failures = set()
-    allowed = [t.path for t in plan.tasks if t.path in files and t.path.endswith(".py")
-               and not test_file(t.path)]
+    allowed = [t.path for t in plan.tasks if t.path in files
+               and t.path.endswith((".py", ".js", ".ts", ".java", ".go", ".rs",
+                                    ".c", ".cpp", ".h")) and not test_file(t.path)]
     for attempt in range(4):
         if snapshot(root) != files:
             raise PermissionError("Workspace changed before tests")

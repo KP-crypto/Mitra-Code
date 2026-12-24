@@ -1,8 +1,8 @@
 # MitraCode
 
-**Developer — Ketan Puranik** · Version 0.2.2
+**Developer — Ketan Puranik** · Version 0.3.0
 
-MitraCode is a terminal coding assistant for small projects. Ask a question, request a plan, then review each proposed file change. The Python workflow uses direct HTTP model calls. You supply your model access. No Copilot account is required.
+MitraCode is a terminal coding assistant for small projects. Ask a question, request a plan, then review each proposed file change. Python, Node.js, Java, Go, Rust and C/C++ projects are supported. It uses direct HTTP model calls. You supply your model access. No Copilot account is required.
 
 ## Install and start
 
@@ -44,6 +44,15 @@ Use **/ask**, **/plan** or **/agent** to switch modes. Each shortcut also accept
 
 Use **/sessions** or **/resume** to choose a session from the current workspace with the arrow keys and Enter. **/resume ID** goes directly to that session. Resuming starts in ask mode. The standalone **mitracode sessions** command still prints a list.
 
+## Node.js example
+
+```text
+/mode agent
+Develop a Tic Tac Toe game using Node.js: game logic module, CLI to play, package.json, and node:test tests for wins, draws and invalid moves.
+```
+
+MitraCode creates the JavaScript files and `package.json` with your approval, then runs `node --test` in an isolated Node Docker container when Docker is available. Only the Node standard library is used; npm packages are not installed.
+
 ## First session
 
 ```text
@@ -63,14 +72,26 @@ In agent mode, try this request in a small Python project.
 
 > Fix the total calculation in invoice.py, preserve all assertions, and run pytest. Repair failures within the approved files.
 
-The planner chooses unittest, pytest or Behave. A test failure with exit code 1 starts up to three repair attempts on approved Python source files. Each patch and retest requires approval. Repeated failures stop the loop. The repair step excludes recognized tests and dependencies. An unavailable runner, denied operation or invalid patch can stop the turn. Always check actual test counts and results.
+The planner chooses the runner by project language (see table below). A test failure with exit code 1 starts up to three repair attempts on approved non-test source files of supported languages.
+
+| Language | Runner | Command in isolated Docker |
+| --- | --- | --- |
+| Python | unittest / pytest / behave | `python -m unittest discover` etc. |
+| JavaScript / TypeScript | node | `node --test` (standard library only, `package.json` supported) |
+| Java | java | `javac` all sources, run `Main` with assertions (`-ea`) |
+| Go | go | `go test ./...` |
+| Rust | rust | `cargo test --offline` (include `Cargo.toml`) |
+| C / C++ | c / cpp | `gcc`/`g++` compile and run the test program |
+| SQL, HTML, CSS, Markdown | none | No test runner yet — MitraCode can create and review these files but cannot execute tests for them |
+
+Only standard libraries are used for non-Python runners; packages are not installed. Each patch and retest requires approval. Repeated failures stop the loop. The repair step excludes recognized tests and dependencies. An unavailable runner, denied operation or invalid patch can stop the turn. Always check actual test counts and results.
 
 Before applying each approved file operation, MitraCode saves a local checkpoint in the session database. A failed or interrupted turn can offer rollback. Each restoration shows its own diff and requires confirmation. Use **/undo** in agent mode to reverse the latest change in the current session, including a deletion. Repeat for older changes. Rollback refuses conflicting edits. New directories can remain. Deleting a session also removes its rollback history. Ctrl+C interrupts the turn. Inspect your checkout before resuming. Ask and plan modes never apply model-generated actions.
 
 | Interactive command | Action |
 | --- | --- |
 | /undo | Review and reverse the latest saved file operation in agent mode. |
-| /run unittest, /run pytest, /run behave, /run compile | Run a fixed command in a disposable Linux container in agent mode. |
+| /run unittest, /run pytest, /run behave, /run compile, /run node, /run java, /run go, /run rust, /run c, /run cpp | Run a fixed command in a disposable Linux container in agent mode. |
 | /files, /search TEXT, /symbols NAME | List eligible files, find text or inspect Python definitions and references. Omit NAME for dependencies and syntax errors. |
 | /git status, /git branch, /git log, /git diff | Inspect a trusted Git checkout. Diff reports statistics. |
 | /package NAME | Request public PyPI metadata after approval. |
