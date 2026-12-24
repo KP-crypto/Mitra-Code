@@ -27,7 +27,7 @@ python -m pip install --upgrade mitracode
 mitracode
 ```
 
-Select a provider with Space, then Tab and Enter. OpenAI, Anthropic, Gemini, Mistral, DeepSeek, Ollama and compatible enterprise endpoints have adapters. Select a discovered chat model or enter a model ID. Setup sends a small validation request that may incur charges. Cloud credentials require a supported OS keyring. For local use, start Ollama with an installed chat model, select Ollama, accept http://localhost:11434/v1 and leave the key blank. No models download automatically. WSL requires a reachable local service. Use **mitracode setup** to change configuration and **mitracode forget** to remove the current key before switching providers. Prior provider credentials may remain in your OS vault.
+Select a provider with Space, then Tab and Enter. OpenAI, Anthropic, Gemini, Mistral, DeepSeek, Ollama and compatible enterprise endpoints have adapters. Select a discovered chat model or enter a model ID. Setup sends a small validation request that may incur charges. Cloud credentials are stored in a supported OS keyring. On headless Linux, SSH or DevContainer environments without a keyring, set **MITRACODE_API_KEY** in your environment instead: the key is used in memory for that session only and is never written to disk or settings. Slow local models can raise the HTTP timeout with **MITRACODE_TIMEOUT** (seconds, default 90), for example `MITRACODE_TIMEOUT=300`. For local use, start Ollama with an installed chat model, select Ollama, accept http://localhost:11434/v1 and leave the key blank. No models download automatically. WSL requires a reachable local service. Use **mitracode setup** to change configuration and **mitracode forget** to remove the current key before switching providers. Prior provider credentials may remain in your OS vault.
 
 ## Interactive command menu
 
@@ -72,7 +72,7 @@ In agent mode, try this request in a small Python project.
 
 > Fix the total calculation in invoice.py, preserve all assertions, and run pytest. Repair failures within the approved files.
 
-The planner chooses the runner by project language (see table below). A test failure with exit code 1 starts up to three repair attempts on approved non-test source files of supported languages.
+The planner chooses the runner by project language (see table below). A test failure with exit code 1 starts up to three repair attempts on approved source files of supported languages, plus test files created in the same turn (imports/setup/sequence fixes only; assertions are never weakened, and pre-existing tests stay off-limits). If unittest/pytest discovers zero tests (exit code 5), MitraCode reports that no tests ran instead of treating it as a failure or offering rollback.
 
 | Language | Runner | Command in isolated Docker |
 | --- | --- | --- |
@@ -84,7 +84,7 @@ The planner chooses the runner by project language (see table below). A test fai
 | C / C++ | c / cpp | `gcc`/`g++` compile and run the test program |
 | SQL, HTML, CSS, Markdown | none | No test runner yet — MitraCode can create and review these files but cannot execute tests for them |
 
-Only standard libraries are used for non-Python runners; packages are not installed. Each patch and retest requires approval. Repeated failures stop the loop. The repair step excludes recognized tests and dependencies. An unavailable runner, denied operation or invalid patch can stop the turn. Always check actual test counts and results.
+Only standard libraries are used for non-Python runners; packages are not installed. Each patch and retest requires approval. Repeated failures stop the loop. The repair step excludes pre-existing recognized tests and dependencies. An unavailable runner, denied operation or invalid patch can stop the turn. Always check actual test counts and results.
 
 Before applying each approved file operation, MitraCode saves a local checkpoint in the session database. A failed or interrupted turn can offer rollback. Each restoration shows its own diff and requires confirmation. Use **/undo** in agent mode to reverse the latest change in the current session, including a deletion. Repeat for older changes. Rollback refuses conflicting edits. New directories can remain. Deleting a session also removes its rollback history. Ctrl+C interrupts the turn. Inspect your checkout before resuming. Ask and plan modes never apply model-generated actions.
 
@@ -97,6 +97,7 @@ Before applying each approved file operation, MitraCode saves a local checkpoint
 | /package NAME | Request public PyPI metadata after approval. |
 | /mcp | Discover and list allowlisted tools on all configured MCP servers. |
 | /mcp ALIAS | List discovered allowlisted tools on one configured MCP server. |
+| /mcp refresh | Force re-discovery of MCP tools (failed or declined discovery is retried automatically; successful discovery is cached for the session). |
 | /mcp ALIAS TOOL {} | Review and invoke one allowed tool with JSON arguments. |
 | /model, /provider, /apikey | Reopen setup between requests. |
 | /settings, /usage | View endpoint and reported tokens since model selection. Prices are unknown. |
@@ -141,11 +142,11 @@ Then, inside MitraCode:
 /agent Discovery
 ```
 
-**/agents** lists the custom agents found in `.mitracode/agents`, **/agent NAME** selects one and **/agent** alone shows the current selection. A selected agent's instructions guide the model and its **tools** list restricts which MCP tools may be called. Safety does not change: every file change and tool call still needs your approval, and a custom agent cannot bypass allowlists or approval gates. An invalid agent file is reported and skipped, never a crash. An `AGENTS.md` file in the project root can hold general project instructions for every session.
+**/agents** lists the custom agents found in `.mitracode/agents`, **/agent NAME** selects one and **/agent** alone shows the current selection. A selected agent's instructions guide the Analyst, Planner, Developer and Documentation roles only — internal Reviewer, Debugger, Reporter and MCP tool-routing steps never receive them, so formatting examples in an agent file cannot break their output. Its **tools** list restricts which MCP tools may be called. Safety does not change: every file change and tool call still needs your approval, and a custom agent cannot bypass allowlists or approval gates. An invalid agent file is reported and skipped, never a crash. An `AGENTS.md` file in the project root can hold general project instructions for every session.
 
 ## Configuration and boundaries
 
-Set MITRACODE_ENDPOINTS to a comma-separated list of allowed exact base URLs for provider and MCP access. For local-only model access set it to http://localhost:11434/v1 and avoid public package lookup. HTTP MCP is opt-in. In agent mode MitraCode discovers each configured server's tools with `list_tools()` (cached for the session; an unreachable server is reported and skipped, never a startup crash), shows the model only the allowlisted tools with their descriptions and input schemas, and lets the model choose one. Every model-chosen or manual call still needs your approval and must be on the allowlist before it runs; the result is fed back into planning as untrusted data. Example for a trusted read-only service:
+Set MITRACODE_ENDPOINTS to a comma-separated list of allowed exact base URLs for provider, MCP and PyPI package lookup access. For local-only model access set it to http://localhost:11434/v1; **/package** then refuses PyPI lookup unless https://pypi.org is also listed. HTTP MCP is opt-in. In agent mode MitraCode discovers each configured server's tools with `list_tools()` (cached for the session; an unreachable server is reported and skipped, never a startup crash), shows the model only the allowlisted tools with their descriptions and input schemas, and lets the model choose one. Every model-chosen or manual call still needs your approval and must be on the allowlist before it runs; the result is fed back into planning as untrusted data. Example for a trusted read-only service:
 
 ```bash
 export MITRACODE_MCP='{"docs":{"url":"https://docs.example.org/mcp","tools":["lookup"]}}'
@@ -170,3 +171,7 @@ Install from the checkout with **python -m pip install -e . pytest build**. Run 
 Upgrade with **python -m pip install --upgrade mitracode** or uninstall with **python -m pip uninstall mitracode**. Uninstalling leaves credentials and local history intact.
 
 This early release needs an independent security review and pilot before enterprise deployment. Model-provider tests use mocks. CI includes Windows tests and live Linux Docker checks. Verify your chosen provider, Docker isolation, credential store and external service permissions on your own supported platform.
+
+## Repository
+
+GitLab is the upstream repository: https://gitlab.com/KP-crypto/mitracode — please open issues and merge requests there. https://github.com/KP-crypto/Mitra-Code is a public mirror only; deployment runs from GitLab CI.

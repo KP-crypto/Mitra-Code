@@ -17,6 +17,7 @@ mitracode = "mitracode.cli:app"
 
 [project.urls]
 Repository = "https://gitlab.com/KP-crypto/mitracode"
+Mirror = "https://github.com/KP-crypto/Mitra-Code"
 
 [tool.setuptools]
 packages = ["mitracode"]

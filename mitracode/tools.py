@@ -64,6 +64,11 @@ def git(command):
 def package(name):
     if not re.fullmatch("[A-Za-z0-9_.-]{1,100}", name):
         raise ValueError("Invalid package")
+    policy = os.getenv("MITRACODE_ENDPOINTS")
+    if policy and "https://pypi.org" not in [v.strip() for v in policy.split(",")]:
+        raise PermissionError(
+            "PyPI lookup is outside the MITRACODE_ENDPOINTS policy; "
+            "add https://pypi.org to allow /package")
     data = httpx.get(f"https://pypi.org/pypi/{name}/json", timeout=10, trust_env=False)
     data.raise_for_status()
     info = data.json()["info"]
@@ -136,17 +141,31 @@ async def mcp_discover(approve, aliases=None):
     return discovery
 
 
+# Only successful discoveries are cached, per alias. A declined or failed
+# discovery is retried on the next call instead of blocking the session.
 _discovery_cache = {}
 
 
 def discover_mcp(approve, aliases=None, refresh=False):
-    """Cached (per CLI session/process) synchronous discovery."""
+    """Cached (per CLI session/process) synchronous discovery.
+
+    Successful entries stay cached; failed/declined entries are not cached
+    and are retried next time. refresh=True forces re-discovery.
+    """
     import asyncio
 
-    key = tuple(aliases) if aliases else ("*",)
-    if refresh or key not in _discovery_cache:
-        _discovery_cache[key] = asyncio.run(mcp_discover(approve, aliases))
-    return _discovery_cache[key]
+    wanted = list(aliases) if aliases else list(mcp_config())
+    if refresh:
+        for alias in wanted:
+            _discovery_cache.pop(alias, None)
+    missing = [alias for alias in wanted if alias not in _discovery_cache]
+    fresh = asyncio.run(mcp_discover(approve, missing)) if missing else {}
+    for alias, info in fresh.items():
+        if not info.get("error"):
+            _discovery_cache[alias] = info
+    return {alias: _discovery_cache.get(alias, fresh.get(
+        alias, {"tools": [], "error": f"Unknown MCP server '{alias}'"}))
+        for alias in wanted}
 
 
 def format_mcp_tools(discovery):

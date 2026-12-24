@@ -31,6 +31,11 @@ class FakeClient:
 def mcp_env(monkeypatch):
     monkeypatch.setenv("MITRACODE_MCP", CONFIG)
     tools._discovery_cache.clear()
+    # Unit tests must never invoke real Docker, even when it is installed.
+    monkeypatch.setattr(
+        agent, "test_project",
+        lambda files, command, packages: {
+            "command": command, "exit": 0, "output": "Ran 1 test OK"})
     yield
     tools._discovery_cache.clear()
 

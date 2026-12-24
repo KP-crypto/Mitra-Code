@@ -50,6 +50,12 @@ def handle_mcp(arg, approve, show, custom_agent=None):
     """ /mcp lists discovered tools; /mcp ALIAS lists one server; manual call kept. """
     alias, _, rest = arg.strip().partition(" ")
     tool, _, payload = rest.strip().partition(" ")
+    if alias == "refresh":
+        if not tools.mcp_config():
+            show(tools.format_mcp_tools({}))
+            return
+        show(tools.format_mcp_tools(tools.discover_mcp(approve, refresh=True)))
+        return
     if not alias:
         if not tools.mcp_config():
             show(tools.format_mcp_tools({}))
@@ -265,7 +271,7 @@ def interactive(sid=None):
             return
         except Exception as error:
             db.log(sid, "stopped", type(error).__name__)
-            show(str(error) if isinstance(error, (RuntimeError, PermissionError))
+            show(str(error) if isinstance(error, (RuntimeError, PermissionError, ValueError))
                  else type(error).__name__ + " — stopped. Check history and replan.")
 
 

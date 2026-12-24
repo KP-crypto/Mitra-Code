@@ -35,7 +35,13 @@ def guard(path, old, new):
         return
     if not path.endswith(".py"):
         return
-    tree = ast.parse(new)
+    try:
+        tree = ast.parse(new)
+    except SyntaxError as error:
+        raise ValueError(
+            f"Generated Python in {path} has a syntax error: "
+            f"{error.msg} (line {error.lineno}). Nothing was written; "
+            "ask the model to regenerate the file.") from None
     forbidden = {"exec", "eval", "compile", "__import__", "system", "popen", "rmtree",
                  "unlink", "remove", "rmdir", "Popen", "execv", "chmod", "chown"}
     for node in ast.walk(tree):
@@ -45,7 +51,11 @@ def guard(path, old, new):
                 raise PermissionError("Blocked unsafe generated operation: " + func)
     if old and test_file(path):
         def checks(code):
-            return {ast.dump(n) for n in ast.walk(ast.parse(code))
+            try:
+                parsed = ast.parse(code)
+            except SyntaxError:
+                return set()
+            return {ast.dump(n) for n in ast.walk(parsed)
                     if isinstance(n, ast.Assert) or
                     (isinstance(n, ast.Call) and ".assert" in ast.unparse(n.func))}
         if checks(old) - checks(new):
